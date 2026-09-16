@@ -2,24 +2,16 @@
 name: fix-with-spec
 description: >-
   Fix a bug or adjust existing behavior in code AND keep its OpenSpec capability spec
-  consistent — fast, in ANY OpenSpec-managed repo, under WHATEVER schema that repo uses.
-  Use this whenever the user types /fix-with-spec, or makes the two-part "fix X and keep
-  the spec / scenario / capability in sync" request: a wrong status code, an off-by-one or
+  consistent, in any OpenSpec-managed repo under whatever schema that repo uses. Use
+  whenever the user types /fix-with-spec, or makes the two-part "fix X and keep the spec
+  / scenario / capability in sync" request: a wrong status code, an off-by-one or
   validation bug, an auth guard accepting the wrong tokens, a flaky health check, a UI
-  misbehaving — paired with keeping OpenSpec consistent. Also covers "fix the code; does
-  the spec need to change?" and "patch this and update the openspec change/delta". The
-  skill's one real job is the spec-consistency decision: most quick fixes need NO spec
-  change (just fix the code), some need a surgical delta on an active change, a few touch
-  an archived spec and need a new change (usually minimal, occasionally a full audited
-  one). It discovers the repo's schemas with the OpenSpec CLI instead of assuming any
-  fixed schema, so it works the same whether the project runs the default `spec-driven`
-  schema or a bespoke one. Always the lightest touch that fits — it never spawns OpenSpec
-  ceremony that isn't warranted, because fix time matters. Gates every fix behind a lean,
-  approvable plan (the change + the spec-consistency decision) in plan mode before
-  editing. Hard-depends on the project's `diagnosing-bugs`, `tdd`, and
-  `/opsx:propose` skills — invoke them, don't reimplement them. NOT for pure diagnosis
-  with no code change (use diagnosing-bugs alone), and NOT for net-new capabilities or
-  large contract changes (use /opsx:propose).
+  misbehaving. Also covers "fix the code; does the spec need to change?" and "patch this
+  and update the openspec change/delta". Its one real job is the spec-consistency
+  decision: most quick fixes need no spec change, some need a surgical delta on an active
+  change, a few touch an archived spec and need a new change. NOT for pure diagnosis with
+  no code change (use diagnosing-bugs alone), and NOT for net-new capabilities or large
+  contract changes (use /opsx:propose).
 ---
 
 # /fix-with-spec — plan, approve, then keep OpenSpec specs consistent, fast

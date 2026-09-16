@@ -10,7 +10,7 @@ description: >
   decision to the user instead of guessing — preventing AI drift. Escalates with
   a precise blocker when failures are external, flaky, or not safely fixable. Use
   when a PR still has unsuccessful checks or unresolved review comments after a
-  review pass, including after greploop.
+  review pass.
 ---
 
 # PR Watch
@@ -39,7 +39,7 @@ missing check when a check is genuinely *expected* and absent (see Step 4).
 
 ## Scope
 
-- GitHub PRs only. If the repo is GitLab, stop and use `check-pr`.
+- GitHub PRs only. If the repo is GitLab, stop and say so.
 - Always work against the latest PR head SHA, not old commits.
 - Phase A is about CI/status checks. Phase B is about review threads, review
   bodies, and conversation comments.
@@ -262,7 +262,7 @@ phase exists to prevent.
 
 ### B1. Fetch thread-aware conversation state
 
-Reuse the bundled helper from the sibling `gh-address-comments` skill — do not
+Use this skill's own bundled helper — do not
 re-implement the GraphQL. It returns reviews, conversation comments, and
 `review_threads` with `id`, `isResolved`, `isOutdated`, `path`, `line`, and the
 comment node IDs:
@@ -503,15 +503,15 @@ never omit it (use the `url` from `gh pr view`).
 
 ## Notes
 
-- This skill is intentionally narrower than `check-pr`: it is a repair-and-clear
+- This skill is intentionally narrow: it is a repair-and-clear
   loop for PR checks and review threads, not a full PR review.
-- Phase B reuses `gh-address-comments`'s `fetch_comments.py` for thread state.
-  That sibling skill is read-only by default; pr-watch is the one that performs
+- Phase B uses the bundled `scripts/fetch_comments.py` for thread state.
+  That helper is read-only; pr-watch is the one that performs
   the reply + resolve writes — automatically for threads that need no decision
   (B3), and after the user's call for escalated ones (B5). Only an *undecided*
   escalation stays open.
-- This skill complements `greploop`: Greptile can be perfect while CI is still
-  red, or while review threads are still open.
+- A clean automated code review is not the same as a green PR: a reviewer bot can be
+  satisfied while CI is still red, or while review threads are still open.
 - The anti-drift rule is the heart of Phase B, but it cuts both ways. Drift is
   silently making a consequential, intent-dependent, or hard-to-reverse call —
   *not* applying a confident, reversible fix and reporting it. Escalate the

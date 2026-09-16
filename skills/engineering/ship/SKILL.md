@@ -1,7 +1,9 @@
 ---
 name: ship
 description: >
-  Run a pre-merge/pre-deploy checklist for a branch or PR before it goes to
+  Use when the user is about to merge, ship, release, or deploy, or asks "is this
+  safe to merge", "can I ship this", "ready to release", or wants a go/no-go on a
+  branch or PR. Runs a pre-merge/pre-deploy checklist before it goes to
   production. Verifies the PR is green, reviewed, and safe to merge; checks
   for missing migrations, env vars, changelog entries, or risky flag changes;
   and produces a clear go/no-go with any blockers spelled out.

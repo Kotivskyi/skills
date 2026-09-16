@@ -59,4 +59,4 @@ run, manual checks, etc.).
 
 Present the plan and wait. Do not start implementing until the user explicitly
 approves (or adjusts and approves). If they approve, hand off to the
-`/sdlc:pr-watch` skill once a PR exists, or run the implementation inline.
+`pr-watch` skill once a PR exists, or run the implementation inline.
