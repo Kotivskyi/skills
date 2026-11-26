@@ -1,7 +1,7 @@
 {
   "name": "shunt",
-  "version": "0.3.3",
-  "description": "Uses the Pi CLI for bulk file reading and code generation. Hooks route large reads to workers and reduce parent context use.",
+  "version": "0.4.0",
+  "description": "Uses the Pi CLI for bulk file reading and code generation. Hooks route large reads to workers and reduce parent context use. Opt-in Pi extensions and MCP tools for the workers. Adapted from Spotify Shunt.",
   "author": {
     "name": "Spotify"
   },
@@ -11,7 +11,8 @@
     "context-management",
     "pi",
     "delegation",
-    "code-generation"
+    "code-generation",
+    "mcp"
   ],
   "skills": "./skills/"
 }

@@ -165,6 +165,41 @@ test_role_settings() {
   captured '.args | .[index("--provider")+1] == "writer-provider" and
     .[index("--model")+1] == "writer-model" and .[index("--thinking")+1] == "high"'
 }
+test_extensions() {
+  SHUNT_PI_EXTENSIONS=' builtin:mcp, ./ext dir/a.ts ,~/pi ext,/abs/b.ts' bulk; success
+  captured --arg caller "$CALLER" --arg home "$HOME" '.args as $a |
+    ($a | index("--no-extensions") != null) and ($a | index("--no-builtin-tools") != null) and
+    ($a | index("--no-tools") == null) and ($a | index("--tools") == null) and
+    ([$a | to_entries[] | select(.value == "--extension") | $a[.key + 1]] ==
+      ["builtin:mcp", ($caller + "/ext dir/a.ts"), ($home + "/pi ext"), "/abs/b.ts"]) and
+    ($a[($a | index("--system-prompt")) + 1] | contains("tools of the loaded extensions"))'
+}
+test_role_extensions() {
+  export SHUNT_PI_EXTENSIONS=builtin:mcp SHUNT_PI_TOOLS='codemode,mcp__docs__*'
+  export SHUNT_BULK_READER_EXTENSIONS=/bulk/ext.ts
+  bulk; success
+  captured '.args | .[index("--extension")+1] == "/bulk/ext.ts" and
+    .[index("--tools")+1] == "codemode,mcp__docs__*" and (map(select(. == "--extension")) | length) == 1'
+  writer; success
+  captured '.args | .[index("--extension")+1] == "builtin:mcp" and .[index("--tools")+1] == "codemode,mcp__docs__*"'
+}
+test_tools_need_extensions() {
+  SHUNT_PI_TOOLS=read bulk; before_pi; assert grep -Fq SHUNT_PI_EXTENSIONS "$ERR"
+  SHUNT_CODE_WRITER_TOOLS=bash writer --target "$TARGET"; before_pi
+  eq 'keep this file' "$(cat "$TARGET")"
+  bulk; success
+  captured '.args | index("--no-tools") != null and index("--extension") == null and
+    index("--no-builtin-tools") == null and
+    (.[index("--system-prompt")+1] | contains("loaded extensions") | not)'
+}
+test_tool_turns() {
+  configure 'final after tools'
+  config_patch '.events[1].messages = [
+    {role:"assistant", stopReason:"toolUse", content:[{type:"toolCall", name:"mcp__docs__search", arguments:{}}]},
+    {role:"toolResult", toolName:"mcp__docs__search", content:[{type:"text", text:"doc text"}]}
+  ] + .events[1].messages'
+  SHUNT_PI_EXTENSIONS=builtin:mcp bulk; success; output_is $'final after tools\n'
+}
 test_code() {
   printf 'test("example", () => {});\n' > "$CALLER/pattern test.ts"
   configure $'```ts\nexport const generated = 1;\n```'
@@ -330,7 +365,7 @@ test_timeout() {
 }
 
 tests=(bulk flags settings settings_edits invalid_settings relative_paths shared_settings \
-  role_settings code target_permissions interior_fences file_boundaries final_answer rejected_events stop_reasons \
+  role_settings extensions role_extensions tools_need_extensions tool_turns code target_permissions interior_fences file_boundaries final_answer rejected_events stop_reasons \
   bad_streams empty_or_unclosed_code stderr_and_exit large_stdin limits invalid_limits bad_arguments argument_compatibility timeout)
 [ "$#" -eq 0 ] || tests=("$@")
 for name in "${tests[@]}"; do

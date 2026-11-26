@@ -48,7 +48,7 @@ Check locally that they agree:
 node scripts/sync-plugin-version.mjs --check
 ```
 
-`plugins/shunt/.claude-plugin/plugin.json` carries its own upstream version and is never synced from `package.json`.
+`plugins/shunt/.claude-plugin/plugin.json` and `plugins/shunt-unharnessed/.claude-plugin/plugin.json` carry their own versions and are never synced from `package.json`. Bump them by hand when the plugin changes.
 
 ## Skill mirrors
 
@@ -67,7 +67,7 @@ The same script generates the standalone Claude Code plugin at `plugins/engineer
 - `hooks/hooks.json` becomes `plugins/engineering/hooks/hooks.json`, with paths adjusted for the flat skill layout.
 
 These package directories are generated. Never hand-edit them.
-The marketplace lists `engineering`, the existing root plugin, and `shunt`.
+The marketplace lists `engineering`, the existing root plugin, `shunt`, and `shunt-unharnessed`.
 Keep bundled script paths relative to the installed skill. In Claude Code skill instructions, use `${CLAUDE_SKILL_DIR}`.
 
 The mirror is flat and keyed by skill name, because that is the layout both dot-trees expect; buckets exist only in the source tree. `deprecated/` and `in-progress/` are never mirrored, matching what `link-skills.sh` already skips. Two skills sharing a name across buckets abort the sync rather than silently dropping one.

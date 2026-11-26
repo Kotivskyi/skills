@@ -16,6 +16,10 @@ stdin prompts, checked JSON responses, controlled target writes, multiple
 reference files, and Pi transport checks. Original service setup and benchmark
 claims were removed from the adapted documentation.
 
+Version 0.4.0 adds an opt-in extension mode: named Pi extensions and the
+built-in Pi MCP client, with Pi's built-in file and shell tools kept off.
+It also sets gpt-6.1-sol as the default worker model.
+
 The worker and hook shell scripts use .sh file extensions.
 
 The workers and benchmark use native Bash and jq. The shared Bash helper

@@ -5,6 +5,21 @@ A Claude Code plugin that uses the open source [Pi coding agent](https://github.
 
 Shunt keeps large source files and generated code out of the parent agent's context. Pi still processes those files. Provider use and cost depend on your selected model. Reduced parent context does not mean reduced total token use or cost.
 
+## Choose a variant
+
+This repository ships two Shunt plugins. You can install one or both.
+
+| | `shunt` (this plugin) | [`shunt-unharnessed`](../shunt-unharnessed/README.md) |
+| --- | --- | --- |
+| Worker | Pi CLI, any Pi provider and model | Unharnessed agent, `gpt-6.1-sol` on the ChatGPT plan |
+| Jobs | Bulk reads of large files, one complete generated file | A bounded coding task: edit files, run checks, report |
+| What the parent sends | The question or spec and every file the worker needs | A task, the allowed paths, and a check command |
+| What the parent gets back | The answer, or the code in `--target` | A short report: status, changed files, check result, cost |
+| Worker tools | None by default. Opt in to named Pi extensions and MCP servers | One Python REPL tool: it reads, edits, and runs commands |
+| Pick it when | You want Pi extensions or MCP tools, another provider, or read-only analysis | You want the largest saving of parent tokens on a coding task with clear bounds |
+
+Both plugins save parent context. Neither one reduces the total tokens: the worker reads the files that the parent does not read. The worker tokens go to the worker's provider (here, the ChatGPT plan), not to the parent model.
+
 ## How it works
 
 The plugin keeps three layers from [Spotify Shunt](https://github.com/spotify/portal-ai-plugins/tree/main/plugins/shunt):
@@ -13,7 +28,7 @@ The plugin keeps three layers from [Spotify Shunt](https://github.com/spotify/po
 2. Bash scripts send files and instructions to Pi, then check the response with `jq`.
 3. Skills explain when and how to call the scripts.
 
-Each script starts one Pi process in JSON mode. It sends the prompt through stdin and does not save a session. The worker cannot use tools, extensions, skills, prompt templates, or automatic project instruction files. It can use only the files and instructions in the request.
+Each script starts one Pi process in JSON mode. It sends the prompt through stdin and does not save a session. By default the worker cannot use tools, extensions, MCP servers, skills, prompt templates, or automatic project instruction files. It can use only the files and instructions in the request. To give it named extensions and their MCP tools, see [Extensions and MCP](#extensions-and-mcp).
 
 The public scripts share argument handling, prompt preparation, and Pi calls in [`scripts/lib/pi.sh`](scripts/lib/pi.sh).
 That helper also checks responses, applies the timeout, and cleans up worker processes. Shunt does not require Python.
@@ -33,7 +48,7 @@ npm install -g --ignore-scripts @earendil-works/pi-coding-agent
 
 Start `pi`. Use `/login` to select and authenticate a provider. Select the worker model in the plugin settings file below. If Pi already works, Shunt uses that login.
 
-Shunt loads its own [Pi settings file](.pi/settings.json) for both workers. It requires Pi support for `--approve` and `--no-context-files`. This version was tested with Pi `0.84.2`.
+Shunt loads its own [Pi settings file](.pi/settings.json) for both workers. It requires Pi support for `--approve`, `--no-context-files`, and, for extension mode, `--no-builtin-tools` and `--extension`. This version was tested with Pi `1.4.0`. Earlier records used Pi `0.84.2`.
 
 Add the repository marketplace and install Shunt:
 
@@ -129,6 +144,34 @@ Use bulk reading for summaries and questions across large files. Keep design dec
 The session hook and code-writer skill direct complete-file generation to Pi.
 No `PreToolUse` hook enforces code generation delegation.
 
+## Extensions and MCP
+
+Pi can load extensions (TypeScript modules and Pi packages that add tools) and connect MCP servers. This is the main reason to pick the Pi variant. Extension mode is off by default. You turn it on with an explicit list, so nothing loads by accident.
+
+Set `SHUNT_PI_EXTENSIONS` to a comma-separated list of extension sources. Each entry goes to `pi --extension`:
+
+- `builtin:mcp` turns on Pi's MCP client. Pi then connects the servers of `~/.pi/agent/mcp.json`. Add servers with `pi mcp add <name> ...` and check them with `pi mcp list`.
+- A path to an extension file or package folder, for example an installed Pi package: `~/.pi/agent/npm/node_modules/@dreki-gg/pi-context7`. A relative path starts at the caller's folder. `~/` is the home folder.
+
+In extension mode, the script makes these changes to the Pi command:
+
+- It keeps `--no-extensions`. Extensions from your global Pi settings do not load unless you name them.
+- It replaces `--no-tools` with `--no-builtin-tools`. The worker has no `read`, `bash`, `edit`, or `write` tool. It has only the tools of the named extensions and their MCP tools.
+- It adds one line to the worker prompt: the worker can use those tools for facts that the files do not hold, and must name the tool behind each such fact.
+
+To narrow the tools, set `SHUNT_PI_TOOLS` to a Pi `--tools` allowlist, for example `codemode,mcp__docs__*`. Pi keeps all MCP tools unless an entry starts with `mcp__`. `SHUNT_PI_TOOLS` without `SHUNT_PI_EXTENSIONS` is an error, so that a tool list cannot turn on built-in tools by mistake.
+
+Use `SHUNT_BULK_READER_EXTENSIONS`, `SHUNT_CODE_WRITER_EXTENSIONS`, `SHUNT_BULK_READER_TOOLS`, and `SHUNT_CODE_WRITER_TOOLS` to set one worker only.
+
+```bash
+SHUNT_PI_EXTENSIONS="$HOME/.pi/agent/npm/node_modules/@dreki-gg/pi-context7" \
+  plugins/shunt/scripts/bulk-read.sh \
+  --question "Does this route need a change for Express 5? Check the current docs with your tools." \
+  --paths src/app.js
+```
+
+Safety: an extension runs inside the Pi process with your user permissions. An MCP server can read data and act on outside services. Name only extensions and servers that you trust and that the task needs. Each call starts a new Pi process, so MCP servers connect again on each call and add start-up time.
+
 ## Configuration
 
 Edit [`.pi/settings.json`](.pi/settings.json) in the loaded plugin directory to control Pi. Both workers read this file on each call.
@@ -141,7 +184,7 @@ The initial settings are:
 ```json
 {
   "defaultProvider": "openai-codex",
-  "defaultModel": "gpt-5.6-terra",
+  "defaultModel": "gpt-6.1-sol",
   "defaultThinkingLevel": "high",
   "enabledModels": [],
   "packages": []
@@ -150,7 +193,7 @@ The initial settings are:
 
 Change `defaultProvider`, `defaultModel`, or `defaultThinkingLevel` to select your worker model and thinking level. The empty `enabledModels` list clears any global model cycle. No plugin-specific packages are configured. Pi can still resolve packages from your global settings.
 
-You can add native Pi project settings such as `retry` and `compaction`. See the [Pi settings reference](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/settings.md) for supported fields. Some fields, such as `httpProxy`, apply only to global settings. Shunt's fixed command flags keep tools, extensions, and sessions disabled.
+You can add native Pi project settings such as `retry` and `compaction`. See the [Pi settings reference](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/settings.md) for supported fields. Some fields, such as `httpProxy`, apply only to global settings. Shunt's fixed command flags keep sessions, skills, prompt templates, context files, and extension discovery disabled. `packages` in this file does not load extensions, because discovery is off. Use `SHUNT_PI_EXTENSIONS`.
 
 Only the Pi child process runs from the plugin directory. Pi reads the plugin's `.pi/settings.json` and merges it over your global settings. Source and target paths still refer to the caller's project. Your existing global Pi login and custom model definitions remain available. A missing or invalid plugin settings file stops the call before Pi starts.
 
@@ -168,6 +211,10 @@ For temporary overrides, set these environment variables in your shell or the `e
 | `SHUNT_CODE_WRITER_PROVIDER` | Common setting | Provider for the code writer. |
 | `SHUNT_CODE_WRITER_MODEL` | Common setting | Model for the code writer. |
 | `SHUNT_CODE_WRITER_THINKING` | Common setting | Thinking level for the code writer. |
+| `SHUNT_PI_EXTENSIONS` | Empty | Comma-separated extension sources for both workers. Turns on extension mode. |
+| `SHUNT_PI_TOOLS` | Empty | Pi `--tools` allowlist in extension mode. |
+| `SHUNT_BULK_READER_EXTENSIONS`, `SHUNT_CODE_WRITER_EXTENSIONS` | Common setting | Extension sources for one worker. |
+| `SHUNT_BULK_READER_TOOLS`, `SHUNT_CODE_WRITER_TOOLS` | Common setting | Tool allowlist for one worker. |
 | `SHUNT_MIN_LINES` | `350` | File size above which hooks block full reads. |
 | `SHUNT_MAX_PAYLOAD_BYTES` | `400000` | Maximum prompt size in bytes, on all operating systems. |
 | `SHUNT_TIMEOUT_SECONDS` | `180` | Maximum time for one Pi process. |

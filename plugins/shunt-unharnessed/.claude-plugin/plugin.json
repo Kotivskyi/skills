@@ -1,0 +1,17 @@
+{
+  "name": "shunt-unharnessed",
+  "version": "0.1.0",
+  "description": "Sends bounded coding tasks to the Unharnessed agent (one Python REPL tool, gpt-6.1-sol on the ChatGPT plan). The worker edits files and runs checks; the parent gets a short, checked report. Shunt's hook, script, and skill layering is adapted from Spotify Shunt.",
+  "author": {
+    "name": "Vitalii Kotivskyi"
+  },
+  "repository": "https://github.com/Kotivskyi/skills",
+  "license": "Apache-2.0",
+  "keywords": [
+    "context-management",
+    "unharnessed",
+    "delegation",
+    "code-generation"
+  ],
+  "skills": "./skills/"
+}

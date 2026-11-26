@@ -1,6 +1,6 @@
 {
   "name": "kotivskyi-skills",
-  "description": "Engineering skills and the Shunt plugin for Claude Code.",
+  "description": "Engineering skills and the two Shunt plugins for Claude Code.",
   "owner": {
     "name": "Vitalii Kotivskyi"
   },
@@ -18,7 +18,12 @@
     {
       "name": "shunt",
       "source": "./plugins/shunt",
-      "description": "Uses the Pi CLI for bulk file reads and code generation, with configurable Pi settings."
+      "description": "Uses the Pi CLI for bulk file reads and code generation, with configurable Pi settings and opt-in Pi extensions and MCP tools."
+    },
+    {
+      "name": "shunt-unharnessed",
+      "source": "./plugins/shunt-unharnessed",
+      "description": "Sends bounded coding tasks to the Unharnessed agent on the ChatGPT plan and returns a short, checked report."
     }
   ]
 }

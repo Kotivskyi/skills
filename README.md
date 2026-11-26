@@ -85,7 +85,19 @@ claude --plugin-dir ./plugins/shunt
 ```
 
 Edit [Pi settings](./plugins/shunt/.pi/settings.json) to select the provider, model, and thinking level for both workers.
+To give the Pi workers named Pi extensions and MCP tools, see [Extensions and MCP](./plugins/shunt/README.md#extensions-and-mcp).
+
+[Shunt for Unharnessed](./plugins/shunt-unharnessed/README.md) sends a bounded coding task to the [Unharnessed](https://github.com/unharnessed-agent/Unharnessed) agent (`gpt-6.1-sol` on the ChatGPT plan).
+The worker edits the files and runs the checks. The parent gets a short report that the script checks: changed files, the allowed paths, git state, and the check result.
+Pick it for the largest saving of parent tokens on coding tasks with clear bounds. Pick Shunt for Pi for Pi extensions, MCP tools, other providers, and bulk reads.
+See [Choose a variant](./plugins/shunt/README.md#choose-a-variant).
+
+```shell
+claude plugin install shunt-unharnessed@kotivskyi-skills
+```
+
+It requires Bash 3.2 or later, `jq`, git, and a signed-in Unharnessed CLI. See its [setup instructions](./plugins/shunt-unharnessed/README.md#setup).
 
 ## License
 
-MIT. The [Shunt plugin](./plugins/shunt/LICENSE) uses Apache-2.0.
+MIT. The [Shunt for Pi](./plugins/shunt/LICENSE) and [Shunt for Unharnessed](./plugins/shunt-unharnessed/LICENSE) plugins use Apache-2.0.

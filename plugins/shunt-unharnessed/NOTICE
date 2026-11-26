@@ -1,0 +1,30 @@
+Shunt for Unharnessed
+
+Based on Spotify Shunt in spotify/portal-ai-plugins.
+Original author of Shunt: Spotify.
+Licensed under the Apache License, Version 2.0. See LICENSE.
+
+Source: https://github.com/spotify/portal-ai-plugins/tree/main/plugins/shunt
+Source commit: 3c24ca30ff63e1f5bbad1c43fe5324daff579123
+
+This plugin keeps the design of Spotify Shunt: a session hook routes work,
+a Bash script sends it to a worker, and a skill tells the parent agent when
+and how to call the script. It also uses ideas from Shunt for Pi
+(plugins/shunt in this repository): a process-group timeout and a checked
+JSON answer.
+
+What is new in this plugin, not from Spotify Shunt:
+- The worker is the Unharnessed agent
+  (https://github.com/unharnessed-agent/Unharnessed, MIT), not a text model.
+  It edits files in the caller's repository and runs commands.
+- The contract is a bounded task: allowed paths, a check command that the
+  script runs, no git history change, a short report, and a session that a
+  follow-up can continue.
+- The script code-task.sh, the skill code-task, the session hook text, the
+  offline checks, and the live comparison script are new files.
+- There are no read-blocking hooks and no bulk reader in this plugin.
+
+Unharnessed is not bundled. Users install it from its own release.
+
+Spotify is the original author of Shunt. This plugin is not an official
+Spotify release.

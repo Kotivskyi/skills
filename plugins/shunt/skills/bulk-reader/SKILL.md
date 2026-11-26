@@ -16,7 +16,7 @@ Use focused reads to check a specific claim, resolve an ambiguity, or prepare an
 
 Pass all files needed to answer the question. To read a large diff, save it to a file first.
 
-Pi cannot call tools or load project instructions automatically. Put relevant constraints in the question.
+Pi cannot read files or load project instructions by itself. It can call only the extension and MCP tools that the user turned on with `SHUNT_PI_EXTENSIONS`. Put relevant constraints in the question.
 
 Ask Pi to cite source expressions for type checks and comparisons that affect the answer.
 Preserve both operands and the operator. Copy the source expression instead of shortening it.

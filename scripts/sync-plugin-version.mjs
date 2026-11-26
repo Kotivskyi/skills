@@ -6,8 +6,9 @@
 // to decide whether an installed copy of the plugin is out of date, so a stale
 // value there means installed copies never see an update.
 //
-// `plugins/shunt/.claude-plugin/plugin.json` carries its own upstream version
-// and is deliberately not touched.
+// `plugins/shunt/.claude-plugin/plugin.json` and
+// `plugins/shunt-unharnessed/.claude-plugin/plugin.json` carry their own
+// versions and are deliberately not touched.
 //
 // Usage (from the repo root):
 //   node scripts/sync-plugin-version.mjs           # write the version across

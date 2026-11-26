@@ -22,7 +22,7 @@ For fallback logic, include a nonmatching primary value with a matching fallback
 
 Omit `--target` to return code on stdout.
 
-Pi cannot call tools or load `AGENTS.md` and `CLAUDE.md` automatically. Include their relevant constraints in the spec. Do not assume Pi can inspect imports or run project checks.
+Pi cannot read files, run commands, or load `AGENTS.md` and `CLAUDE.md` by itself. It can call only the extension and MCP tools that the user turned on with `SHUNT_PI_EXTENSIONS`. Include the relevant constraints in the spec. Do not assume Pi can inspect imports or run project checks.
 
 Each call is independent. For a follow-up, include the generated file as a reference. The reference and target can be the same file. State what to keep and what to change.
 
