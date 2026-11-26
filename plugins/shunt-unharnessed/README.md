@@ -43,6 +43,17 @@ It does not save:
 
 The script keeps each run in a session folder outside the repository: the Unharnessed transcript, the JSON events, the full worker report, the check log, and the summary. A follow-up call with `--continue <folder>` continues the same Unharnessed session, with its context and its Python variables.
 
+## Measure it on your own work: `seat-eval`
+
+The plugin also ships the [`seat-eval`](skills/seat-eval/SKILL.md) skill. Ask Claude Code, for example, "is Unharnessed as good as an Opus subagent on my repos?". The skill:
+
+1. Mines your Claude Code session history for bounded coding tasks that really happened: the prompt, the repository, the base commit, the changed files, and the test command.
+2. Turns them into runnable cases. Each case runs in a fresh clone at the base commit, never in your checkout.
+3. Runs each case with two arms: the Unharnessed worker through `code-task.sh`, and a native Claude Code agent on Opus.
+4. Grades both: the check command, reference tests, and a blind rubric judge. Then it writes a cost, time, and pass-rate report.
+
+Cases from your history stay in `~/.seat-eval/runs/` on your machine. The skill ships only three small generic fixture cases (`--fixtures all`) for a run without history. A live run has a budget cap (default 20 USD at list price, both arms). See the skill for the steps.
+
 ## Setup
 
 You need Bash 3.2 or later, `jq`, git, and macOS or Linux.
@@ -143,7 +154,7 @@ Offline checks, with a fake Unharnessed and no provider call:
 bash plugins/shunt-unharnessed/evals/run.sh
 ```
 
-They check the dispatch flags, the allowed paths, the parent's own edits, a commit by the worker, the check command, timeouts and left-over child processes, incomplete answers, `--continue`, and the error lines for a missing or signed-out Unharnessed.
+They also run the `seat-eval` unit tests (`node --test`, with a fake Claude CLI and a fake worker). The transport checks cover the dispatch flags, the allowed paths, the parent's own edits, a commit by the worker, the check command, timeouts and left-over child processes, incomplete answers, `--continue`, and the error lines for a missing or signed-out Unharnessed.
 
 Live comparison of both Shunt variants on one small, self-made fixture (a Node.js module and a test-writing task). It makes real model calls:
 
@@ -162,7 +173,9 @@ shunt-unharnessed/
 │   ├── hooks.json
 │   └── session-start.sh
 ├── scripts/code-task.sh
-├── skills/code-task/SKILL.md
+├── skills/
+│   ├── code-task/SKILL.md
+│   └── seat-eval/            (SKILL.md, scripts/, references/, fixtures/)
 ├── evals/
 │   ├── run.sh
 │   ├── transport-evals.sh

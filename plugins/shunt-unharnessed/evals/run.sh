@@ -1,5 +1,6 @@
 #!/bin/bash
-# Offline checks of shunt-unharnessed: the session hook and code-task.sh with a fake worker.
+# Offline checks of shunt-unharnessed: the session hook, code-task.sh with a fake worker,
+# and the seat-eval unit tests.
 # Usage: bash evals/run.sh
 # Live comparison with real workers: bash evals/live-compare.sh (see README).
 set -uo pipefail
@@ -28,6 +29,24 @@ if [ -z "$counts" ]; then
 else
   PASSED=$((PASSED + $(printf '%s' "$counts" | awk '{print $2}')))
   FAILED=$((FAILED + $(printf '%s' "$counts" | awk '{print $3}')))
+fi
+
+echo ""
+echo "seat-eval skill (node --test, fakes only)"
+echo "────────────────────────────────────────────────────────────────"
+if command -v node >/dev/null; then
+  seat=$(node --test "$SCRIPT_DIR/../skills/seat-eval/scripts/seat-eval.test.mjs" 2>&1)
+  p=$(printf '%s\n' "$seat" | sed -n 's/^# pass //p' | tail -1)
+  f=$(printf '%s\n' "$seat" | sed -n 's/^# fail //p' | tail -1)
+  if [ -n "$p" ] && [ -n "$f" ]; then
+    printf '  %s  seat-eval tests: %s passed, %s failed\n' "$([ "$f" = 0 ] && echo PASS || echo FAIL)" "$p" "$f"
+    [ "$f" = 0 ] || printf '%s\n' "$seat" | grep -E '^not ok' || true
+    PASSED=$((PASSED + p)); FAILED=$((FAILED + f))
+  else
+    printf '  FAIL  seat-eval tests: no result line\n'; FAILED=$((FAILED + 1))
+  fi
+else
+  printf '  SKIP  seat-eval tests: node is not installed\n'
 fi
 
 echo ""
