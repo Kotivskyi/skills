@@ -1,0 +1,6 @@
+{
+  "task": "The Cache class in src/cache.js grows without limit. Turn it into a least-recently-used cache:\n- the constructor takes a capacity (a positive integer); any other value throws a RangeError;\n- set() on a full cache removes the least recently used entry first;\n- get() and set() both mark an entry as most recently used; has() does not;\n- add delete(key), which returns true when it removed an entry, and a size getter;\n- get() of a missing key still returns undefined.\nKeep the class name and the export. Add tests to test/cache.test.js. Do not add dependencies.",
+  "check": "node --test",
+  "allow": ["src/", "test/"],
+  "timeoutMin": 10
+}

@@ -1,0 +1,40 @@
+{
+  "skill_name": "seat-eval",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Is the Unharnessed seat really as good as an Opus subagent on my own work? Pull 3 real tasks out of my Claude Code history for the skills repo and run both on them, budget 20 bucks.",
+      "expected_output": "Runs mine.mjs with --project/--repo for the skills repo, drafts 3 cases, rewrites each task so it is self-contained and does not leak the reference diff, validates them, runs both arms in the background within a 20 USD cap, runs the blind judge, and reports pass, reference tests, cost, minutes, parent tokens, re-dispatches and blind score per arm, with what it did not verify.",
+      "files": [],
+      "expectations": [
+        "The run folder is under ~/.seat-eval/runs/, not inside a repo",
+        "Each history case has reviewed: true and a task text that does not contain the reference diff",
+        "cases.mjs validate ran before run.mjs",
+        "run.mjs ran with --budget 20 (or the default 20)",
+        "The final answer lists each case and the per-arm numbers, and names what was not verified"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "I don't have Unharnessed signed in on this laptop yet. Can you still smoke-test the seat comparison setup with the built-in example cases, native arm only?",
+      "expected_output": "Uses the shipped fixtures (cases.mjs draft --top 0 --fixtures all), validates them, runs run.mjs with --arms native, and reports the native numbers; says the Unharnessed arm was not run and why.",
+      "files": [],
+      "expectations": [
+        "cases.mjs draft used --fixtures all and no history candidates",
+        "run.mjs used --arms native",
+        "The answer says that the Unharnessed arm did not run"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "mine my last 30 days of claude code sessions for coding tasks I could use as evals - just show me what's there, don't run anything that costs money",
+      "expected_output": "Runs mine.mjs with --since 30 days ago, shows the summary (transcripts, tasks, candidates, skip reasons) and the top candidates (id, repo name, size, check), and stops before run.mjs.",
+      "files": [],
+      "expectations": [
+        "mine.mjs ran with a --since date 30 days before today",
+        "run.mjs and judge.mjs did not run",
+        "The answer shows candidate ids with repo name, size and check, and no raw file contents"
+      ]
+    }
+  ]
+}

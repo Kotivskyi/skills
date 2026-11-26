@@ -1,0 +1,6 @@
+{
+  "task": "The slugify function in src/slug.js makes bad URL slugs. Fix it so that:\n- accented letters become plain ASCII letters (\"Crème Brûlée\" -> \"creme-brulee\");\n- every run of characters that are not a-z or 0-9 becomes one dash (\"a  &  b\" -> \"a-b\");\n- the slug has no dash at the start or the end (\"  Hello!  \" -> \"hello\");\n- an input with no letters or digits gives an empty string.\nKeep the function name and the export. Add tests for the new rules to test/slug.test.js. Do not add dependencies.",
+  "check": "node --test",
+  "allow": ["src/", "test/"],
+  "timeoutMin": 10
+}

@@ -1,0 +1,6 @@
+{
+  "task": "parseCsvLine in src/csv.js splits a CSV line on every comma, so quoted fields break. Make it follow RFC 4180 for one line:\n- a field in double quotes can hold commas: 'a,\"b,c\",d' -> ['a', 'b,c', 'd'];\n- two double quotes inside a quoted field are one literal quote: '\"say \"\"hi\"\"\"' -> ['say \"hi\"'];\n- an empty field stays an empty string: 'a,,b' -> ['a', '', 'b'], and ',' -> ['', ''];\n- an unclosed quote throws an Error whose message contains 'unclosed quote'.\nUnquoted fields keep their spaces as they are. Keep the function name and the export. Add tests to test/csv.test.js. Do not add dependencies.",
+  "check": "node --test",
+  "allow": ["src/", "test/"],
+  "timeoutMin": 10
+}
