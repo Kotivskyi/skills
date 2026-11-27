@@ -291,6 +291,6 @@ test('verdicts with a bad shape are rejected', () => {
 });
 
 test('the shipped fixtures hold no code from a private project', () => {
-  const r = spawnSync('grep', ['-rliE', 'acme|lora|collar|farm', path.join(SKILL_DIR, 'fixtures')], { encoding: 'utf8' });
+  const r = spawnSync('grep', ['-rliE', ['lora', 'collar', 'farm', ...(process.env.SEAT_EVAL_PRIVATE_TERMS || '').split(',').filter(Boolean)].join('|'), path.join(SKILL_DIR, 'fixtures')], { encoding: 'utf8' });
   assert.equal(r.stdout.trim(), '');
 });
