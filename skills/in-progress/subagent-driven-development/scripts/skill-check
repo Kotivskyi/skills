@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# Acme: the skill part of the detective control (decision 2026-11-17-20).
+# It reads a seat transcript on stdin and prints each skill of the task that the
+# transcript does not load. A report says nothing about this: in the 2026-11-16
+# experiment the Sonnet seat loaded 0 to 2 of 11 to 21 named skills, and its
+# reports did not say so.
+#
+# Usage: <transcript lines> | skill-check SEAT SKILLS_FILE
+#   SEAT         claude | pi | codex | unharnessed
+#   SKILLS_FILE  <workspace>/task-<N>-skills (or fix-skills), which dispatch-prompt writes:
+#                one "core <name>" or "task <name>" line for each skill.
+#
+# claude: the core skills are preloaded by .claude/agents/sdd-implementer.md, so only
+#         the task skills must show a Skill tool call.
+# pi, codex: no preload, so every skill must show a tool call that names <name>/SKILL.md.
+# unharnessed: no preload. Its one tool is a Python REPL. The seat often reads a SKILL.md
+#         through a path that it builds in a loop, and a read into a variable shows the model
+#         nothing. So a skill counts only when a tool result shows its frontmatter line
+#         "name: <name>": the model saw the file (decision 2026-11-17-40, Codex review of PR #1007).
+#
+# Read the WHOLE transcript of the task, not only the lines after a re-dispatch
+# boundary: a continued seat keeps the skills that it loaded in an earlier attempt.
+#
+# Exit 0: every skill was loaded. Exit 1: one "MISSING <name>" line for each skill
+# that was not. Exit 2: bad arguments, or a transcript with no tool call.
+set -euo pipefail
+
+[ $# -eq 2 ] || { echo "usage: <transcript> | skill-check claude|pi|codex|unharnessed SKILLS_FILE" >&2; exit 2; }
+seat=$1
+list=$2
+[ -f "$list" ] || { echo "skill-check: no such skills file: $list" >&2; exit 2; }
+
+case "$seat" in
+  claude)
+    calls=$(jq -r 'select(.type=="assistant") | .message.content[]?
+      | select(.type=="tool_use")
+      | if .name == "Skill" then "SKILL:" + (.input.skill // "") else "TOOLCALL:" + .name end')
+    need=$(awk '$1 == "task" { print $2 }' "$list") ;;
+  pi)
+    calls=$(jq -r 'select(.type=="message") | .message.content[]?
+      | select(.type=="toolCall") | "TOOLCALL:" + .name + " " + (.arguments | tostring)')
+    need=$(awk '{ print $2 }' "$list") ;;
+  codex)
+    calls=$(jq -r 'select(.type=="response_item") | .payload
+      | select((.type // "" | test("call$")) or .tool != null)
+      | "TOOLCALL:" + (.name // .tool // .type) + " " + ((.arguments // .input // .action // .command // "") | tostring)')
+    need=$(awk '{ print $2 }' "$list") ;;
+  unharnessed)
+    # One line for each tool call (its code on one line), then the text of each tool result.
+    all=$(jq -r 'select(.type=="message") | .message as $m
+      | if $m.role == "assistant" then ($m.content[]? | select(.type=="toolCall")
+          | "TOOLCALL:" + .name + " " + ((.arguments.code // (.arguments | tostring)) | gsub("\n"; " ")))
+        elif $m.role == "toolResult" then ($m.content[]? | select(.type=="text") | .text)
+        else empty end')
+    calls=$(grep '^TOOLCALL:' <<<"$all" || true)
+    results=$(grep -v '^TOOLCALL:' <<<"$all" || true)
+    need=$(awk '{ print $2 }' "$list") ;;
+  *) echo "skill-check: unknown seat $seat (claude, pi, codex, or unharnessed)" >&2; exit 2 ;;
+esac
+
+[ -n "$calls" ] || { echo "skill-check: the transcript shows no tool call" >&2; exit 2; }
+
+# A here-string, not "printf | grep -q": grep -q stops early, printf then gets SIGPIPE,
+# and pipefail turns a found skill into MISSING (Codex review of PR #991).
+missing=0
+for s in $need; do
+  if [ "$seat" = claude ]; then
+    # The Skill tool can also take a plugin-qualified name; accept "<plugin>:<name>".
+    grep -qE "^SKILL:([^:]+:)?${s}$" <<<"$calls" && continue
+  elif [ "$seat" = unharnessed ]; then
+    grep -qE "^name:[[:space:]]*[\"']?${s}[\"']?[[:space:]]*$" <<<"$results" && continue
+  else
+    grep -qF "/${s}/SKILL.md" <<<"$calls" && continue
+  fi
+  echo "MISSING $s"
+  missing=1
+done
+exit "$missing"

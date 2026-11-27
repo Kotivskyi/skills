@@ -1,0 +1,214 @@
+#!/usr/bin/env bash
+# Acme: the generator of the subagent-driven-development skill (moved here from
+# openspec/schemas/explore-sdd/bin/ by decision 2026-11-16-01). It renders
+# ../implementer-prompt.md for the native seat and the manual (pi) seat alike.
+# Emit the COMPLETE implementer dispatch prompt for one task: implementer-prompt.md
+# with its slots filled, plus the controller's per-task context.
+#
+# Why this exists: the schema used to say "dispatch with prompts/implementer.md
+# filled", which reads as a slot list, so controllers hand-typed prompts instead.
+# Audited 2026-08-20 across 12 dispatches: 0 carried the "never spawn subagents"
+# clause and 0 the self-review checklist — the rules that reached the implementer
+# were whichever ones the controller happened to retype. One seat then shelled out
+# to `pi` seven times, wrote nothing, and collided with the child it spawned.
+# A generator makes delivery mechanical instead of remembered.
+#
+# Usage: dispatch-prompt [--skills LIST] TASKS_FILE TASK_NUMBER|fix [CONTEXT_FILE]
+#   --skills LIST the task skills, comma-separated, or "none". It overrides a
+#                 `**Skills:**` line in the task block. One of the two is required.
+#   TASK_NUMBER   renders the task's brief through task-brief.
+#   fix           the fix wave after the final whole-branch review: the brief is
+#                 <workspace>/fix-brief.md, which the controller writes first
+#                 (the findings, verbatim); the report goes to fix-report.md.
+#   CONTEXT_FILE  interfaces and rulings from earlier tasks that the brief cannot
+#                 know. Use "-" to read it from stdin. Omit only for task 1.
+#
+# This PRINTS the prompt — it does not run pi. Always use it inside "$( … )" of a
+# dispatch that carries the flags none of which are optional:
+#   SDD_IMPLEMENTER=1 pi -p --approve --exclude-tools Agent,get_subagent_result,steer_subagent \
+#     --session-id <change>-task-<N> \
+#     "$(openspec/schemas/explore-sdd/bin/dispatch-prompt --skills "<task skills>" "$TASKS_FILE" 3 ctx.md)" \
+#     </dev/null
+set -euo pipefail
+
+# bash 5.2+ enables `patsub_replacement`, which expands an unescaped `&` in the
+# REPLACEMENT half of ${var//pat/repl} to the matched text. The context and the
+# plan's Global Constraints routinely contain `&&` — the repo's own gate command
+# is `pnpm typecheck && pnpm test && pnpm contracts:check` — so with
+# it on, every one of those `&` would expand to the placeholder and silently
+# corrupt the generated prompt. Off here; a no-op on bash < 5.2.
+shopt -u patsub_replacement 2>/dev/null || true
+
+task_skills_arg=
+if [ "${1:-}" = "--skills" ]; then
+  [ $# -ge 2 ] || { echo "dispatch-prompt: --skills needs a list" >&2; exit 2; }
+  task_skills_arg=$2
+  shift 2
+fi
+
+if [ $# -lt 2 ] || [ $# -gt 3 ]; then
+  echo "usage: dispatch-prompt [--skills LIST] TASKS_FILE TASK_NUMBER|fix [CONTEXT_FILE|-]" >&2
+  exit 2
+fi
+
+plan=$1
+n=$2
+ctx_src=${3:-}
+
+here=$(cd "$(dirname "$0")" && pwd)
+prompt_file="$here/../implementer-prompt.md"
+[ -f "$plan" ] || { echo "no such plan file: $plan" >&2; exit 2; }
+[ -f "$prompt_file" ] || { echo "missing prompt template: $prompt_file" >&2; exit 2; }
+
+dir=$("${BASH:-bash}" "$here/sdd-workspace" "$plan")
+if [ "$n" = fix ]; then
+  # The fix wave has no task heading: the controller writes the final review's
+  # findings to the brief itself, verbatim, before rendering.
+  brief="$dir/fix-brief.md"
+  report="$dir/fix-report.md"
+  [ -s "$brief" ] || { echo "fix mode needs the findings at $brief — write them first" >&2; exit 3; }
+else
+  # task-brief owns brief extraction and the workspace layout; do not duplicate it.
+  "${BASH:-bash}" "$here/task-brief" "$plan" "$n" >/dev/null
+  brief="$dir/task-${n}-brief.md"
+  report="$dir/task-${n}-report.md"
+  [ -s "$brief" ] || { echo "task-brief produced no brief at $brief" >&2; exit 3; }
+fi
+
+workdir=$(git rev-parse --show-toplevel)
+
+# The plan's Global Constraints bind EVERY task, but task-brief extracts only the
+# task's own heading, so they never reached the implementer while the reviewer
+# prompt received them. Carry them explicitly.
+constraints=$(awk '
+  /^```/ { infence = !infence }
+  !infence && /^##[ \t]+/ {
+    inblock = ($0 ~ /^##[ \t]+Global Constraints[ \t]*$/)
+    if (inblock) next
+  }
+  inblock { print }
+' "$plan")
+
+# Acme: the skills of the seat (decision 2026-11-17-20). The seat gets the
+# core skills and the skills of THIS task, never the plan-wide `**Skills loaded:**`
+# line of technical-design.md. In the 2026-11-16 experiment that line named 11 to 21
+# skills; the Sonnet seat loaded 0 to 2 of them and skipped exactly the test and
+# telemetry skills that the blind grader then flagged.
+# - Core skills: the `skills:` list of .claude/agents/sdd-implementer.md. Claude Code
+#   preloads them into the native seat; any other seat loads them itself.
+# - Task skills: --skills, else the task block's `**Skills:**` line.
+agent_file="$workdir/.claude/agents/sdd-implementer.md"
+[ -f "$agent_file" ] || { echo "dispatch-prompt: missing $agent_file (the core skill list)" >&2; exit 3; }
+core=$(awk '
+  NR == 1 && /^---[ \t]*$/ { fm = 1; next }
+  fm && /^---[ \t]*$/ { exit }
+  fm && /^skills:/ { inlist = 1; next }
+  fm && inlist && /^[ \t]*-[ \t]*/ { sub(/^[ \t]*-[ \t]*/, ""); sub(/[ \t]+$/, ""); print; next }
+  fm && inlist { inlist = 0 }
+' "$agent_file")
+[ -n "$core" ] || { echo "dispatch-prompt: no skills: list in $agent_file" >&2; exit 3; }
+
+if [ -n "$task_skills_arg" ]; then
+  task_skills=$task_skills_arg
+else
+  task_skills=$(awk '
+    /^```/ { infence = !infence }
+    !infence && /^\*\*Skills:\*\*/ { sub(/^\*\*Skills:\*\*[ \t]*/, ""); print; exit }
+  ' "$brief")
+fi
+if [ -z "$task_skills" ]; then
+  plan_line=$(awk '/^\*\*Skills loaded:\*\*/ { sub(/^\*\*Skills loaded:\*\*[ \t]*/, ""); print; exit }' \
+    "$(dirname "$plan")/technical-design.md" 2>/dev/null || true)
+  echo "dispatch-prompt: name the skills of task $n: add --skills LIST, or a **Skills:** line to the task block." >&2
+  echo "Choose only the domain skills that this task needs (the core skills come by themselves)." >&2
+  [ -z "$plan_line" ] || echo "The plan-wide list to choose from: $plan_line" >&2
+  exit 2
+fi
+# One name per line, without the core skills, no duplicates.
+task_list=$(printf '%s\n' "$task_skills" | tr ',' '\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//; s/^`//; s/`$//' \
+  | awk -v core="$(printf '%s\n' "$core" | tr '\n' ' ')" '
+      BEGIN { n = split(core, c, " "); for (i = 1; i <= n; i++) skip[c[i]] = 1 }
+      $0 != "" && $0 != "none" && !skip[$0] && !seen[$0]++ { print }
+    ')
+
+# The detective control reads this file: it names each skill that the transcript must show.
+if [ "$n" = fix ]; then skills_file="$dir/fix-skills"; else skills_file="$dir/task-${n}-skills"; fi
+{ printf 'core %s\n' $core; [ -z "$task_list" ] || printf 'task %s\n' $task_list; } > "$skills_file"
+
+# Acme: the brief checklist (decision 2026-11-17-21). Each prose line of the brief
+# gets an ID R1, R2, ... The report answers each ID, and brief-check finds the IDs
+# that it does not answer. In the 2026-11-17 experiment (exp5, t1) the Sonnet seat
+# did not do 5 lines of its brief: the tripwires, two mode seeds, and the UUID probe.
+# Its report did not say so, and the controller found only 2 of the 5.
+# Lines: outside code fences, not blank, not the task heading. In a task brief, from
+# the first step box ("- [ ]") on; a "Commit" step is the controller's, so it is left
+# out. A brief with no step box, and the fix brief, give every prose line.
+if [ "$n" = fix ]; then checklist_file="$dir/fix-checklist"; else checklist_file="$dir/task-${n}-checklist"; fi
+awk -v fix="$([ "$n" = fix ] && echo 1 || echo 0)" '
+  FNR == NR { if ($0 ~ /^- \[[ xX]\] /) hasbox = 1; next }
+  /^[ \t]*```/ { infence = !infence; next }
+  infence || /^[ \t]*$/ || /^##+[ \t]/ { next }
+  /^- \[[ xX]\] / { started = 1; commit = ($0 ~ /^- \[[ xX]\] \*\*Step [^:]*: Commit/) }
+  !fix && hasbox && !started { next }
+  !fix && !hasbox && /^\*\*(Files|Interfaces|Skills):\*\*/ { skipblock = 1; next }
+  skipblock && /^[ \t]*- / { next }
+  { skipblock = 0 }
+  commit { next }
+  {
+    line = $0
+    sub(/^[ \t]*- \[[ xX]\] /, "", line); sub(/^[ \t]*[-*] /, "", line); sub(/^[ \t]+/, "", line)
+    printf "R%d %s\n", ++k, line
+  }
+' "$brief" "$brief" > "$checklist_file"
+
+if [ -n "$ctx_src" ]; then
+  if [ "$ctx_src" = "-" ]; then
+    context=$(cat)
+  else
+    [ -f "$ctx_src" ] || { echo "no such context file: $ctx_src" >&2; exit 2; }
+    context=$(cat "$ctx_src")
+  fi
+elif [ "$n" = fix ]; then
+  context="This is the fix wave after the whole-branch review; every task is already committed."
+else
+  context="This is the first implementation work of the change; nothing depends on prior tasks."
+fi
+
+join() { printf '%s\n' "$@" | paste -sd, - | sed 's/,/, /g'; }
+context="${context}
+
+### Skills for this task
+Core skills: $(join $core).
+Task skills: $( [ -n "$task_list" ] && join $task_list || echo none ).
+
+Before any other tool call, load each skill above that is not in your context yet.
+Use the skill mechanism of your harness: in Claude Code, the Skill tool.
+In pi and Codex, read the SKILL.md that your skill list gives for the name.
+The native Claude Code seat starts with the core skills preloaded.
+The controller checks your transcript for each load. A missing load sends the task back to you.
+Do not follow the repository's domain skill routing table. It addresses the controller seat."
+
+if [ -s "$checklist_file" ]; then
+  context="${context}
+
+### Brief checklist
+Each line of the brief has an ID. Each line is a requirement, also a line that names a test case, a seed, a tripwire, or a mutation.
+Before you write the report, check your work against each ID. Your report must answer EVERY ID in its \"Brief checklist\" table.
+The controller runs a script on the table. An ID with no answer, or a \"done\" row with no evidence, sends the task back to you.
+$(cat "$checklist_file")"
+fi
+
+if [ -n "$constraints" ]; then
+  context="${context}
+
+### Global Constraints (bind every task in this plan — verbatim from the plan)
+${constraints}"
+fi
+
+tpl=$(cat "$prompt_file")
+tpl=${tpl//"[BRIEF_FILE]"/$brief}
+tpl=${tpl//"[REPORT_FILE]"/$report}
+tpl=${tpl//"[directory]"/$workdir}
+tpl=${tpl//"[Scene-setting: where this fits, dependencies, architectural context]"/$context}
+
+printf '%s\n' "$tpl"
